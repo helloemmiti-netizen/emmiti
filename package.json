@@ -1,0 +1,12 @@
+{
+  "name": "emmiti",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "node server/index.mjs --preview",
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check app.js && node --check studio.js && node --check server/index.mjs"
+  },
+  "engines": { "node": ">=22" }
+}
