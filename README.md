@@ -39,29 +39,35 @@ The imported legacy metrics were fetched from the existing public `/all` endpoin
 
 Existing private reader suggestions were not accessed or imported. The new inbox currently contains only submissions made to this copy. Before a production cutover, obtain an authorized export of any private messages that must be retained.
 
-## Before production — deliberately not done
+## Production hosting and cutover
 
-The existing repository is a static GitHub Pages site and does not contain the Cloudflare Worker's source or deployment configuration. This implementation provides a dependency-free Node backend and a working isolated preview. Final hosting must be decided and configured before launch: either deploy this Node service behind HTTPS with persistent storage, or adapt the same endpoint contract to the existing Cloudflare backend once its source/access is available.
+The existing repository is a static GitHub Pages site and does not contain the Cloudflare Worker's source or deployment configuration. The Node backend remains the local preview. Production targets the new `emmiti-studio` Cloudflare Worker with SQLite-backed Durable Object storage. The existing `emmiti-counter` Worker is preserved. Hostinger remains the domain registrar; no paid hosting plan has been purchased.
 
-Do not deploy a preview-mode server. Production startup requires:
+The Worker serves the same UI and API contract as the Node preview. Its database persists posts, private drafts, settings, poster ordering, suggestions, counters, sessions, login limits and uploaded image chunks. Synchronous SQL transactions reload the latest data before each mutation, so concurrent edits cannot overwrite each other. Session tokens and IP rate-limit keys are hashed in storage. No password is included in source.
 
-- `APP_ORIGIN=https://emmiti.in` (no trailing slash).
-- `ADMIN_PASSWORD_HASH` in `salt:scryptHashHex` format; generate with `node server/password.mjs` and store as a hosting secret, not in Git.
-- A persistent location for `EMMITI_DATA_FILE`; `.local/data.json` is suitable for a single persistent server, not an ephemeral or multi-instance deployment.
-- An HTTPS reverse proxy, persistent upload storage beside the data file, backups, and a single application process for the JSON store.
+```sh
+npm ci
+npm run test:worker
+npm run deploy:worker
+```
 
-The server binds to loopback by default. Set `BIND_HOST` only as required by the hosting environment. It trusts the configured `APP_ORIGIN` for mutation checks; the proxy must forward same-origin requests and cookies. Production session cookies are Secure. Restarting the process signs users out; it does not erase saved data.
+`wrangler.jsonc` initially targets a separate workers.dev URL with view counting disabled. Configure `ADMIN_PASSWORD_HASH` as a Cloudflare secret using the output of `node server/password.mjs`. A missing secret disables sign-in. Never deploy preview authentication. Public asset packaging uses an explicit allowlist; seed data, backend code, local files and secrets are not public assets.
 
-At cutover, re-fetch the latest original posts and counts, reconcile any content edited since this snapshot, migrate authorized messages, set up server authentication, and test the production origin. Stop the old writer before importing the final baseline to avoid divergent data. Preserve the old deployment for rollback. The user authorized live deployment on 24 October 2026. GitHub write access was verified on 5 November 2026. The user chose to deploy the public site and new admin together after backend hosting is configured. Cloudflare account sign-in and backend setup are still pending. No additional design approval is required for the requested release.
+Before custom-domain cutover, change `APP_ORIGIN` to `https://emmiti.in`, enable `COUNT_VIEWS`, add the verified domain routes, and re-run production checks. The Durable Object name and namespace must stay stable across deployments to retain data. Changing the bundled seed does not replace an already-initialized database. Export/migrate final content before launch, and preserve the existing GitHub Pages deployment and DNS records for rollback.
+
+For a standalone Node deployment, the original server still requires an HTTPS `APP_ORIGIN`, `ADMIN_PASSWORD_HASH`, persistent `EMMITI_DATA_FILE` and upload directory, a reverse proxy, backups, and one app process. It is not suitable for ephemeral hosting.
+
+At cutover, re-fetch the latest original posts and counts, reconcile any content edited since this snapshot, migrate authorized messages, set up server authentication, and test the production origin. Stop the old writer before importing the final baseline to avoid divergent data. Preserve the old deployment for rollback. The user authorized live deployment on 24 October 2026. GitHub write access was verified on 5 November 2026. The user chose to deploy the public site and new admin together after backend hosting is configured. Cloudflare and Hostinger dashboard access were verified on 5 November 2026. Hostinger holds the domain and DNS only; there is no active hosting plan. The Cloudflare Worker adapter is implemented and passes local runtime tests. Wrangler authorization, production password setup, legacy suggestion migration and live cutover remain pending. No additional design approval is required for the requested release.
 
 ## Validation
 
 ```sh
 npm run check
 npm test
+npm run test:worker
 ```
 
-The tests cover source preservation, access checks, CSRF, private static files, draft/public separation, conflicting revisions, publication validation, preview count isolation, suggestions, uploads, settings persistence, safe rendering and production authentication.
+The 14 Node checks and 9 Cloudflare runtime checks cover persistence across runtime restarts, concurrent edits, chunked Unicode data, durable uploads and sessions, source preservation, access checks, CSRF, private static files, draft/public separation, conflicting revisions, publication validation, preview count isolation, suggestions, uploads, settings persistence, safe rendering and production authentication.
 
 Browser checks cover desktop and phone home/article views, search, focus reading, text sizing, the studio dashboard, editor, poster picker, draft saving, formatted reading preview and local publication. Writing tests use a separate temporary server/data file, not the deliverable's data.
 

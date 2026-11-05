@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "emmiti-studio",
+  "account_id": "6c87b0ae023488aae34df72dea12afe0",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-11-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist-public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/uploads/*"],
+    "not_found_handling": "404-page"
+  },
+  "durable_objects": {"bindings": [{"name":"SITE","class_name":"EmmitiStore"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["EmmitiStore"]}],
+  "vars": {
+    "APP_ORIGIN": "https://emmiti-studio.helloemmiti.workers.dev",
+    "COUNT_VIEWS": "false"
+  },
+  "observability": {"enabled": false}
+}

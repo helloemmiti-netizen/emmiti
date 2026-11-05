@@ -6,3 +6,8 @@ node_modules/
 .env.*
 !.env.example
 *.log
+.wrangler/
+.dev.vars
+.dev.vars.*
+dist-public/
+dist-worker/
